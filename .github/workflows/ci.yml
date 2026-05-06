@@ -1,0 +1,161 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# Minimal permissions — only read repo contents
+permissions:
+  contents: read
+
+jobs:
+  # ── 1. Security gate — runs first so vulns fail fast ──────────────────────
+  security:
+    name: Security Audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Audit runtime dependencies (high + critical only)
+        run: npm audit --omit=dev --audit-level=high
+
+  # ── 2. Lint · Typecheck · Test · Build ────────────────────────────────────
+  quality:
+    name: Lint · Typecheck · Test · Build
+    runs-on: ubuntu-latest
+    needs: security
+
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Angular compilation cache — vault-app is the slowest build by far
+      - name: Cache Angular build cache
+        uses: actions/cache@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: packages/vault-app/.angular
+          key: angular-${{ runner.os }}-${{ hashFiles('packages/vault-app/src/**/*.ts', 'packages/vault-app/src/**/*.html') }}
+          restore-keys: |
+            angular-${{ runner.os }}-
+
+      # ── Lint ──────────────────────────────────────────────────────────────
+      - name: Lint — all workspaces
+        run: npm run lint --workspaces --if-present
+
+      # ── Typecheck (fast, independent of bundler) ───────────────────────────
+      - name: Typecheck — all workspaces
+        run: npm run typecheck --workspaces --if-present
+
+      # ── Tests ─────────────────────────────────────────────────────────────
+      - name: Test — backend (Jest)
+        run: npm run test -w backend
+        env:
+          NODE_ENV: test
+          ACCESS_SECRET: ci-test-access-secret-not-used-in-production
+          REFRESH_SECRET: ci-test-refresh-secret-not-used-in-production
+
+      - name: Test — shell (Vitest)
+        run: npm run test -w packages/shell
+
+      - name: Test — vault-app (Jest)
+        run: npm run test -w packages/vault-app
+
+      - name: Test — admin-app (Vitest)
+        run: npm run test -w packages/admin-app
+
+      - name: Test — security-center (Vitest)
+        run: npm run test -w packages/security-center
+
+      # ── Build (ordered: backend → Angular remote → Vue remote → React shell)
+      # Angular must be built standalone — it's the slowest and has no deps on others.
+      # Shell is built last because it references the remotes' entry points.
+      - name: Build — backend
+        run: npm run build -w backend
+
+      - name: Build — vault-app (Angular/Webpack)
+        run: npm run build -w packages/vault-app
+
+      - name: Build — admin-app (Vue/Vite)
+        run: npm run build -w packages/admin-app
+
+      - name: Build — security-center (React/Vite)
+        run: npm run build -w packages/security-center
+
+      - name: Build — shell (React/Vite)
+        run: npm run build -w packages/shell
+
+  # ── 3. Docker build verification — push to main only ──────────────────────
+  # Does NOT push images. Validates Dockerfiles don't have broken layers.
+  docker:
+    name: Docker Build
+    runs-on: ubuntu-latest
+    needs: quality
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@b5ca514318bd6ebac0fb2aedd5d36ec1b5c232a2 # v3.10.0
+
+      - name: Build backend image
+        uses: docker/build-push-action@14487ce63c7a62a4a324b0bfb37086795e31c6c1 # v6.16.0
+        with:
+          context: .
+          file: backend/Dockerfile
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build vault-app image
+        uses: docker/build-push-action@14487ce63c7a62a4a324b0bfb37086795e31c6c1 # v6.16.0
+        with:
+          context: .
+          file: packages/vault-app/Dockerfile
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build admin-app image
+        uses: docker/build-push-action@14487ce63c7a62a4a324b0bfb37086795e31c6c1 # v6.16.0
+        with:
+          context: .
+          file: packages/admin-app/Dockerfile
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build security-center image
+        uses: docker/build-push-action@14487ce63c7a62a4a324b0bfb37086795e31c6c1 # v6.16.0
+        with:
+          context: .
+          file: packages/security-center/Dockerfile
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Build shell image
+        uses: docker/build-push-action@14487ce63c7a62a4a324b0bfb37086795e31c6c1 # v6.16.0
+        with:
+          context: .
+          file: packages/shell/Dockerfile
+          push: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

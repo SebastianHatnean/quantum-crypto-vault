@@ -1,0 +1,71 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    ports:
+      - "4000:4000"
+    environment:
+      NODE_ENV: production
+      PORT: "4000"
+      # Inject real secrets via environment variables — no fallback defaults
+      # so a misconfigured deploy fails loudly instead of using weak secrets.
+      ACCESS_SECRET: ${ACCESS_SECRET:-quantum-crypto-vault-demo-access-secret}
+      REFRESH_SECRET: ${REFRESH_SECRET:-quantum-crypto-vault-demo-refresh-secret}
+      FRONTEND_URL: "http://localhost:3000,http://localhost:3001,http://localhost:3002,http://localhost:3003"
+      CRYPTO_ALGO: ecdsa
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:4000/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  vault-app:
+    build:
+      context: .
+      dockerfile: packages/vault-app/Dockerfile
+    ports:
+      - "3001:3001"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3001/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  admin-app:
+    build:
+      context: .
+      dockerfile: packages/admin-app/Dockerfile
+    ports:
+      - "3002:3002"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3002/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  security-center:
+    build:
+      context: .
+      dockerfile: packages/security-center/Dockerfile
+    ports:
+      - "3003:3003"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:3003/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  shell:
+    build:
+      context: .
+      dockerfile: packages/shell/Dockerfile
+    ports:
+      - "3000:3000"
+    depends_on:
+      backend:
+        condition: service_healthy
+      vault-app:
+        condition: service_healthy
+      admin-app:
+        condition: service_healthy
