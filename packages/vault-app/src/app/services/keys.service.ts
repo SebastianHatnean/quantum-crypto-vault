@@ -5,7 +5,7 @@ import type { KeyRecord, SupportedAlgorithm } from "../models/key.model";
 import type { AuditRecord } from "../models/audit.model";
 import { CryptoService } from "./crypto.service";
 
-const API_URL = "http://localhost:4000";
+const API_URL = process.env['API_URL'] ?? "http://localhost:4000";
 
 @Injectable({ providedIn: "root" })
 export class KeysService {

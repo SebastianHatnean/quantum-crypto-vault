@@ -12,6 +12,9 @@ RUN npm ci
 COPY tsconfig.base.json ./
 COPY packages/admin-app/ ./packages/admin-app/
 
+ARG VITE_API_URL
+ENV VITE_API_URL=$VITE_API_URL
+
 RUN npm run build -w packages/admin-app
 
 # ── Production image ──────────────────────────────────────────────────────────

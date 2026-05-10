@@ -13,6 +13,9 @@ RUN npm ci
 COPY tsconfig.base.json ./
 COPY packages/security-center/ ./packages/security-center/
 
+ARG VITE_API_URL
+ENV VITE_API_URL=$VITE_API_URL
+
 RUN npm run build -w packages/security-center
 
 # ── Production image ──────────────────────────────────────────────────────────

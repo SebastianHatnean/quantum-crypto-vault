@@ -12,6 +12,11 @@ RUN npm ci
 COPY tsconfig.base.json ./
 COPY packages/vault-app/ ./packages/vault-app/
 
+ARG API_URL
+ENV API_URL=$API_URL
+ARG VAULT_APP_URL
+ENV VAULT_APP_URL=$VAULT_APP_URL
+
 RUN npm run build -w packages/vault-app
 
 # ── Production image ──────────────────────────────────────────────────────────

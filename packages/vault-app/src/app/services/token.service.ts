@@ -2,7 +2,7 @@ import { Injectable, inject, signal } from "@angular/core";
 import { HttpBackend, HttpClient } from "@angular/common/http";
 import { Observable, tap, map, shareReplay, finalize } from "rxjs";
 
-const API_URL = "http://localhost:4000";
+const API_URL = process.env['API_URL'] ?? "http://localhost:4000";
 
 @Injectable({ providedIn: "root" })
 export class TokenService {

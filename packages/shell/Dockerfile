@@ -12,6 +12,15 @@ RUN npm ci
 COPY tsconfig.base.json ./
 COPY packages/shell/ ./packages/shell/
 
+ARG VITE_API_URL
+ENV VITE_API_URL=$VITE_API_URL
+ARG VAULT_APP_URL
+ENV VAULT_APP_URL=$VAULT_APP_URL
+ARG ADMIN_APP_URL
+ENV ADMIN_APP_URL=$ADMIN_APP_URL
+ARG SECURITY_CENTER_URL
+ENV SECURITY_CENTER_URL=$SECURITY_CENTER_URL
+
 RUN npm run build -w packages/shell
 
 # ── Production image ──────────────────────────────────────────────────────────

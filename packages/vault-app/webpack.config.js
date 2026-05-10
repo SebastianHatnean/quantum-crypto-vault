@@ -1,6 +1,7 @@
 const { ModuleFederationPlugin } = require('webpack').container;
 const { AngularWebpackPlugin } = require('@ngtools/webpack');
 const HtmlWebpackPlugin = require('html-webpack-plugin');
+const webpack = require('webpack');
 const path = require('path');
 
 module.exports = (env, argv) => {
@@ -49,6 +50,9 @@ module.exports = (env, argv) => {
       }),
       new HtmlWebpackPlugin({
         template: './src/index.html',
+      }),
+      new webpack.DefinePlugin({
+        'process.env.API_URL': JSON.stringify(process.env.API_URL || 'http://localhost:4000'),
       }),
     ],
     devServer: {
